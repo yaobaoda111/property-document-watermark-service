@@ -1,0 +1,19 @@
+# property-document-watermark-service
+
+> TypeScript service that watermarks maintenance PDFs and returns expiring share links.
+
+## What this repository proves
+
+User outcome: A focused maintenance-document workflow with an attributable PDF and expiring link.
+Use case: watermarked property documents
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: typescript
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `pdf.watermark`
+
+Infrai capabilities used: pdf.watermark, storage.object.presign
+Runnable entry points: see README.md
+Verification sources: `src/watermark_service.test.ts`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
