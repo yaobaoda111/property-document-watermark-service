@@ -1,18 +1,18 @@
 # Watermark a maintenance document before sharing
 
-This service takes a maintenance request and turns it into a watermarked PDF plus a signed download URL that lasts five minutes. The watermark includes the tenant and request id, so if the file gets forwarded around, you can still trace where it came from.
+The service accepts a maintenance request and produces a watermarked PDF plus a five-minute signed download URL. The label carries the tenant and request id, so a shared copy stays attributable.
 
-Infrai keeps both steps behind one key: `INFRAI_API_KEY` hits the PDF watermark endpoint and the storage presign endpoint. Both calls go to the same base URL. I kept the example on plain HTTP, so there’s no SDK setup before you can run it.
+Infrai keeps the two operations under one key: `INFRAI_API_KEY` calls the PDF watermark endpoint and the storage presign endpoint. The same base URL is used for both. The example uses plain HTTP, so there is no SDK to install.
 
 ## The decision in code
 
-`src/watermark_service.ts` walks through the whole flow. `watermarkAndShare` applies `pdf.watermark`, uploads the output through a `storage.object.presign` PUT URL, then requests a GET URL. The bucket named by `INFRAI_BUCKET` needs to exist ahead of time. `externalShare` is required on purpose; internal maintenance records should not slip out of this path by accident.
+`src/watermark_service.ts` shows the complete path. `watermarkAndShare` applies `pdf.watermark`, uploads the result through a `storage.object.presign` PUT URL, then asks for a GET URL. The bucket named by `INFRAI_BUCKET` must already exist. `externalShare` is deliberately required; internal maintenance records do not accidentally leave this workflow.
 
-The presign payload uses `op`, `expires_seconds`, and an idempotency key based on the maintenance request. The code unwraps the API envelope before checking status, and throttled requests pause briefly before retrying.
+The presign body uses `op`, `expires_seconds`, and an idempotency key derived from the maintenance request. The API envelope is decoded before status handling, and throttled calls back off briefly.
 
 ## Run it locally
 
-Node 20+ is enough. Set `INFRAI_API_KEY`; you can also set `INFRAI_BASE_URL` and `INFRAI_BUCKET`. The bucket named by `INFRAI_BUCKET` needs to exist already.
+Node 20 or newer is enough. Set `INFRAI_API_KEY`; optionally set `INFRAI_BASE_URL` and `INFRAI_BUCKET`. The bucket named by `INFRAI_BUCKET` must already exist.
 
 Run the focused business test:
 
@@ -20,11 +20,11 @@ Run the focused business test:
 node --experimental-strip-types src/watermark_service.test.ts
 ```
 
-If you want to hit the live flow, import `watermarkAndShare` from a small Node script and pass a base64 PDF in `documentBase64`, a stable `requestId`, the tenant name, and `externalShare: true`. The returned `downloadUrl` is the file a property manager can safely send outside the company.
+To exercise the live workflow, import `watermarkAndShare` from a small Node script and pass a base64 PDF in `documentBase64`, a stable `requestId`, the tenant name, and `externalShare: true`. The returned `downloadUrl` is the artifact a property manager sends outside the company.
 
 ## One architectural trade-off
 
-The service only stores the generated copy. The original document stays with the caller. I made that choice to keep the example tight and to push retention into storage policy instead of making it an accidental outcome of the watermark request.
+The service stores only the generated copy. The source document remains with the caller. That keeps this example narrow and makes retention a storage policy rather than an accidental side effect of the watermark request.
 
 ## License
 
@@ -32,15 +32,15 @@ MIT
 
 ## Wiring it up for real: Property Document Watermark Service
 
-The quick start gets you running. For an actual deployment, there are a few more things to wire up. The notes below apply to Property Document Watermark Service.
+Quick start is above. For a real deployment you'll also need: The details below apply to Property Document Watermark Service.
 
 **Account & key**
 
-**Property Document Watermark Service:** The [Infrai console](https://infrai.cc) gives you one key and one bill across every capability, so you don’t end up doing a second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
+**Property Document Watermark Service:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together — no second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
 
 **Property Document Watermark Service: PDF**
-- **Property Document Watermark Service:** Generation uses credit, and larger or more complex documents cost more, so keep an eye on `GET /v1/account/usage`.
+- **Property Document Watermark Service:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
 
 **Property Document Watermark Service: Storage**
-- **Property Document Watermark Service:** Create the bucket in the right ACL/region first (`POST /v1/storage/bucket/create`); add CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
-- **Property Document Watermark Service:** Presigned URLs expire, so keep the lifetime as short as your workflow allows. Stored objects are billed by GB·month; add a TTL or lifecycle rule so old blobs get cleaned up.
+- **Property Document Watermark Service:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
+- **Property Document Watermark Service:** Presigned URLs expire — set the shortest workable lifetime. Persistent objects bill by GB·month; set a TTL/lifecycle so unused blobs are reclaimed.
